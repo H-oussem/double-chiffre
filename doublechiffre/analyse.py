@@ -1,0 +1,304 @@
+"""De l'entrée collée au résultat affiché : recherche, classement et confiance.
+
+1. normaliser le message et repérer son alphabet ;
+2. essayer toutes les paires de procédés (:mod:`.moteur`) ;
+3. noter chaque texte clair avec les 4-grammes de chaque langue possible ;
+4. départager les meilleurs avec le dictionnaire ;
+5. calculer la confiance et lister toutes les clés qui donnent le même texte.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import time
+from dataclasses import asdict, dataclass, field
+from functools import cache
+
+import numpy as np
+
+from .langues import DOSSIER_MODELES, Modele, charger
+from .moteur import Hypotheses, enumerer
+from .regles import LANGUES_PAR_ALPHABET, REGLES, Regles
+from .texte import Message, lire_message
+
+LETTRES_MAX = 5000
+NB_FINALISTES = 300
+LETTRES_ANALYSEES_MOTS = 120_000
+SEUIL_FIABLE = 0.90
+SEUIL_A_VERIFIER = 0.50
+
+
+@dataclass(frozen=True)
+class Calibration:
+    """Réglages appris sur le lot de calibration (``outils/calibrer.py``)."""
+
+    temperature: float = 1.0
+    """Plus elle est grande, plus les probabilités sont prudentes."""
+    poids_mots: float = 0.5
+    """Part du score « mots » face au score « 4-grammes » dans le classement final."""
+    couverture_basse: float = 0.35
+    """Sous cette part de lettres dans des mots connus, la confiance tombe à 0."""
+    couverture_haute: float = 0.75
+    """Au-dessus, le dictionnaire ne réduit plus la confiance."""
+    longueur_pleine: int = 12
+    """En dessous de ce nombre de lettres, la confiance est réduite en proportion."""
+
+
+@cache
+def charger_calibration() -> Calibration:
+    chemin = DOSSIER_MODELES / "calibration.json"
+    if not chemin.exists():
+        return Calibration()
+    donnees = json.loads(chemin.read_text(encoding="utf-8"))
+    return Calibration(**{k: donnees[k] for k in Calibration.__dataclass_fields__})
+
+
+@dataclass
+class Candidat:
+    clair: str
+    langue: str
+    probabilite: float
+    couverture: float
+
+
+@dataclass
+class Resultat:
+    """Tout ce que l'outil affiche (et enregistre dans la trace)."""
+
+    chiffre: str
+    alphabet: str
+    clair: str
+    langue: str
+    confiance: float
+    niveau: str
+    """``"fiable"``, ``"à vérifier"`` ou ``"incertain"``."""
+    probabilite: float
+    """Poids de ce texte parmi les meilleurs candidats (0 à 1)."""
+    couverture: float
+    """Part des lettres appartenant à des mots connus."""
+    explications: list[list[dict]] = field(default_factory=list)
+    """Toutes les paires (procédé, clé), dans l'ordre du chiffrement, qui donnent ce texte."""
+    ordre_prouvable: bool = False
+    remarques: list[str] = field(default_factory=list)
+    alternatives: list[Candidat] = field(default_factory=list)
+    nb_lettres: int = 0
+    nb_hypotheses: int = 0
+    duree_s: float = 0.0
+    version_regles: str = REGLES.version
+
+    def en_dict(self) -> dict:
+        return asdict(self)
+
+
+def niveau_de(confiance: float) -> str:
+    if confiance >= SEUIL_FIABLE:
+        return "fiable"
+    if confiance >= SEUIL_A_VERIFIER:
+        return "à vérifier"
+    return "incertain"
+
+
+def noter(hypotheses: Hypotheses, message: Message, modele: Modele) -> np.ndarray:
+    """Score 4-grammes de chaque hypothèse, avec les espaces du message à leur place."""
+    gabarit, cases = message.gabarit()
+    suites = np.tile(gabarit, (len(hypotheses), 1))
+    suites[:, cases] = hypotheses.clairs
+    return modele.scores(suites)
+
+
+def finalistes(
+    hypotheses: Hypotheses, scores: dict[str, np.ndarray], nombre: int = NB_FINALISTES
+) -> list[tuple[int, str]]:
+    """Les meilleures paires (ligne, langue), sans répéter un même texte clair."""
+    langues = list(scores)
+    tous = np.concatenate([scores[lg] for lg in langues])
+    total = len(hypotheses)
+    vus: set[tuple[bytes, str]] = set()
+    choisis: list[tuple[int, str]] = []
+    for position in np.argsort(-tous, kind="stable"):
+        ligne, langue = int(position % total), langues[int(position // total)]
+        cle = (hypotheses.clairs[ligne].tobytes(), langue)
+        if cle in vus:
+            continue
+        vus.add(cle)
+        choisis.append((ligne, langue))
+        if len(choisis) == nombre:
+            break
+    return choisis
+
+
+@dataclass
+class Classement:
+    """Résultat intermédiaire : les finalistes avec leurs deux scores."""
+
+    message: Message
+    hypotheses: Hypotheses
+    finalistes: list[tuple[int, str]]
+    score_caracteres: np.ndarray
+    score_mots: np.ndarray
+    couvertures: np.ndarray
+    textes: list[str]
+
+    def probabilites(self, calibration: Calibration) -> np.ndarray:
+        """Softmax des scores combinés : quelle part revient à chaque finaliste."""
+        w = calibration.poids_mots
+        score = (1 - w) * self.score_caracteres + w * self.score_mots
+        logits = score * math.log(10) / calibration.temperature
+        poids = np.exp(logits - logits.max())
+        return poids / poids.sum()
+
+
+def classer(brut: str, regles: Regles = REGLES, alphabet: str | None = None) -> Classement:
+    """Étapes 1 à 4 : tout essayer et noter les meilleurs candidats."""
+    message = lire_message(brut, regles, alphabet)
+    n = len(message.lettres)
+    if n == 0:
+        raise ValueError("aucune lettre latine ou arabe dans le texte collé")
+    if n > LETTRES_MAX:
+        raise ValueError(f"message trop long : {n} lettres (maximum {LETTRES_MAX})")
+
+    hypotheses = enumerer(message.lettres, message.m, regles)
+    modeles = {lg: charger(lg, message.symboles) for lg in LANGUES_PAR_ALPHABET[message.alphabet]}
+    scores = {lg: noter(hypotheses, message, modele) for lg, modele in modeles.items()}
+    # Un long message se reconnaît sans peine : moins de finalistes à lire mot par mot.
+    nombre = max(30, min(NB_FINALISTES, LETTRES_ANALYSEES_MOTS // n))
+    choisis = finalistes(hypotheses, scores, nombre)
+
+    textes = [message.reconstruire(hypotheses.clairs[ligne]) for ligne, _ in choisis]
+    mots = [modeles[lg].analyse_mots(t) for t, (_, lg) in zip(textes, choisis, strict=True)]
+    return Classement(
+        message=message,
+        hypotheses=hypotheses,
+        finalistes=choisis,
+        score_caracteres=np.array([scores[lg][ligne] for ligne, lg in choisis]),
+        score_mots=np.array([s for s, _ in mots]),
+        couvertures=np.array([c for _, c in mots]),
+        textes=textes,
+    )
+
+
+def confiance_de(
+    probabilite: float, couverture: float, nb_lettres: int, calibration: Calibration
+) -> float:
+    """Confiance affichée = probabilité relative × vraisemblance du texte × longueur.
+
+    * La probabilité compare les candidats entre eux ; si aucun n'est du vrai texte (autre
+      procédé, autre langue), l'un d'eux gagne quand même.
+    * La part de mots connus corrige cela.
+    * Avec très peu de lettres, des milliers de clés donnent presque n'importe quel mot :
+      le texte le mieux noté n'est pas forcément celui qui a été chiffré.
+    """
+    ecart = calibration.couverture_haute - calibration.couverture_basse
+    mots = min(1.0, max(0.0, (couverture - calibration.couverture_basse) / ecart))
+    longueur = min(1.0, nb_lettres / max(1, calibration.longueur_pleine))
+    return probabilite * mots * longueur
+
+
+def regrouper(textes: list[str], probabilites: np.ndarray) -> list[tuple[float, int]]:
+    """Additionne les probabilités d'un même texte (noté dans deux langues).
+
+    Returns:
+        ``(probabilité totale, indice du meilleur finaliste)``, du plus probable au moins.
+    """
+    groupes: dict[str, list[int]] = {}
+    for i, texte in enumerate(textes):
+        groupes.setdefault(texte, []).append(i)
+    return sorted(
+        (
+            (float(probabilites[g].sum()), max(g, key=lambda i: probabilites[i]))
+            for g in groupes.values()
+        ),
+        key=lambda paire: -paire[0],
+    )
+
+
+def _explications(hypotheses: Hypotheses, ligne: int) -> list[list[tuple[str, object]]]:
+    identiques = np.flatnonzero((hypotheses.clairs == hypotheses.clairs[ligne]).all(axis=1))
+    return [hypotheses.explication(int(i)) for i in identiques]
+
+
+def _remarques(message: Message, clair: np.ndarray, explications: list) -> list[str]:
+    """Explique les combinaisons qui se réduisent à un seul procédé."""
+    remarques: list[str] = []
+    familles = {frozenset(nom for nom, _ in e) for e in explications}
+    m = message.m
+    if frozenset({"cesar", "vigenere"}) in familles:
+        decalages = ((message.lettres.astype(int) - clair.astype(int)) % m).tolist()
+        periode = next(
+            p
+            for p in range(1, len(decalages) + 1)
+            if all(d == decalages[i % p] for i, d in enumerate(decalages))
+        )
+        remarques.append(
+            "César puis Vigenère (ou l'inverse) équivaut à un seul Vigenère de décalages "
+            f"{decalages[:periode]} : le texte clair ne permet pas de retrouver l'ordre."
+        )
+    if frozenset({"cesar", "affine"}) in familles:
+        remarques.append(
+            "César combiné à un affine donne encore un affine : plusieurs couples de clés "
+            "produisent exactement le même chiffré."
+        )
+    transpositions = {"rail", "colonnes"}
+    if any(f & transpositions and f & {"cesar", "affine"} for f in familles):
+        remarques.append(
+            "César et affine ne dépendent pas de la position : ils commutent avec une "
+            "transposition, donc l'ordre ne change pas le résultat."
+        )
+    return remarques
+
+
+def analyser(
+    brut: str, regles: Regles = REGLES, calibration: Calibration | None = None
+) -> Resultat:
+    """Analyse complète d'un message chiffré collé par l'utilisateur."""
+    depart = time.perf_counter()
+    calibration = calibration or charger_calibration()
+    classement = classer(brut, regles)
+    message, hypotheses = classement.message, classement.hypotheses
+    probabilites = classement.probabilites(calibration)
+
+    rangs = regrouper(classement.textes, probabilites)
+
+    def candidat(rang: tuple[float, int]) -> Candidat:
+        probabilite, i = rang
+        return Candidat(
+            clair=classement.textes[i],
+            langue=classement.finalistes[i][1],
+            probabilite=min(1.0, probabilite),
+            couverture=float(classement.couvertures[i]),
+        )
+
+    premier = candidat(rangs[0])
+    ligne = classement.finalistes[rangs[0][1]][0]
+    explications = _explications(hypotheses, ligne)
+    confiance = confiance_de(
+        premier.probabilite, premier.couverture, len(message.lettres), calibration
+    )
+    ordres = {tuple(nom for nom, _ in e) for e in explications}
+
+    resultat = Resultat(
+        chiffre=message.texte,
+        alphabet=message.alphabet,
+        clair=premier.clair,
+        langue=premier.langue,
+        confiance=confiance,
+        niveau=niveau_de(confiance),
+        probabilite=premier.probabilite,
+        couverture=premier.couverture,
+        explications=[
+            [{"procede": nom, "cle": _cle_json(cle)} for nom, cle in e] for e in explications
+        ],
+        ordre_prouvable=len(ordres) == 1,
+        remarques=_remarques(message, hypotheses.clairs[ligne], explications),
+        alternatives=[candidat(r) for r in rangs[1:5]],
+        nb_lettres=len(message.lettres),
+        nb_hypotheses=len(hypotheses),
+        version_regles=regles.version,
+    )
+    resultat.duree_s = time.perf_counter() - depart
+    return resultat
+
+
+def _cle_json(cle):
+    return list(cle) if isinstance(cle, tuple) else cle

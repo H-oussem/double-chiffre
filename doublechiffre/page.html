@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Double Chiffre</title>
+<style>
+  :root {
+    --papier: #fbfcfe; --grille: #e3ebf7; --feuille: #ffffff; --encre: #142038;
+    --graphite: #6a7385; --trait: #cdd7ea; --plume: #2446a8;
+    --fiable: #176a45; --doute: #8a5800; --incertain: #a8261f;
+    --mono: "Cascadia Mono", Consolas, "DejaVu Sans Mono", Menlo, monospace;
+    --arabe: "Noto Naskh Arabic", "Traditional Arabic", "Segoe UI", serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--encre); font: 16px/1.55 "Segoe UI", system-ui, sans-serif;
+    background-color: var(--papier);
+    background-image: linear-gradient(var(--grille) 1px, transparent 1px),
+                      linear-gradient(90deg, var(--grille) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+  h1 { margin: 0; font-size: 28px; font-weight: 650; letter-spacing: -0.01em; }
+  h2 { margin: 28px 0 8px; font-size: 17px; font-weight: 600; }
+  .discret { color: var(--graphite); font-size: 14px; }
+  .feuille { background: var(--feuille); border: 1px solid var(--trait); padding: 20px; margin-top: 20px; }
+  textarea {
+    width: 100%; min-height: 128px; resize: vertical; padding: 12px; color: var(--encre);
+    font: 16px/1.7 var(--mono); border: 1px solid var(--trait); background: var(--feuille);
+  }
+  label[for="entree"] { display: block; margin-bottom: 8px; font-weight: 600; }
+  textarea:focus-visible, button:focus-visible, input:focus-visible {
+    outline: 3px solid var(--plume); outline-offset: 2px;
+  }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 12px; }
+  button {
+    font: inherit; font-weight: 600; cursor: pointer; padding: 9px 18px; border-radius: 4px;
+    border: 1px solid var(--plume); background: var(--plume); color: #fff;
+  }
+  button.secondaire { background: var(--feuille); color: var(--plume); font-weight: 500; }
+  button:disabled { opacity: .55; cursor: progress; }
+  .chrono { margin-left: auto; font: 600 22px var(--mono); }
+  .entete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+  .langue { font-size: 22px; font-weight: 650; }
+  .niveau { font-weight: 600; }
+  .niveau.fiable { color: var(--fiable); }
+  .niveau.doute { color: var(--doute); }
+  .niveau.incertain { color: var(--incertain); }
+  .jauge { height: 8px; background: var(--grille); margin: 10px 0 18px; }
+  .jauge i { display: block; height: 100%; width: 0; background: currentColor; }
+  /* La feuille de déchiffrement : chaque mot clair sous son mot chiffré. */
+  .lignes { display: flex; flex-direction: column; gap: 6px; }
+  .ligne { display: flex; flex-wrap: wrap; column-gap: 1ch; row-gap: 14px; font-family: var(--mono); }
+  .mot { display: inline-flex; flex-direction: column; border-bottom: 1px solid var(--trait); }
+  .mot .c { color: var(--graphite); font-size: 17px; }
+  .mot .p { font-size: 17px; font-weight: 700; }
+  [dir="rtl"] .ligne { font-family: var(--arabe); column-gap: 14px; }
+  [dir="rtl"] .mot .c, [dir="rtl"] .mot .p { font-size: 24px; }
+  .clair-continu { margin: 18px 0 0; white-space: pre-wrap; font-size: 18px; }
+  ul { margin: 0; padding-left: 20px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { border-top: 1px solid var(--trait); padding: 6px 8px 6px 0; vertical-align: top; }
+  td:first-child { white-space: nowrap; font-family: var(--mono); }
+  .erreur { color: var(--incertain); font-weight: 600; }
+  [hidden] { display: none !important; }
+  @media (max-width: 560px) { .chrono { margin-left: 0; width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Double Chiffre</h1>
+    <span class="discret" id="version">Français, anglais, arabe. Analyse locale.</span>
+  </header>
+
+  <section class="feuille">
+    <label for="entree">Collez le texte chiffré</label>
+    <textarea id="entree" dir="auto" spellcheck="false" autocomplete="off"
+              autocapitalize="off"></textarea>
+    <div class="actions">
+      <button id="analyser" type="button">Analyser</button>
+      <label class="discret"><input id="auto" type="checkbox" checked> analyser dès le collage</label>
+      <span class="chrono" id="chrono" aria-live="polite"></span>
+    </div>
+    <p class="erreur" id="erreur" role="alert" hidden></p>
+  </section>
+
+  <section class="feuille" id="resultat" hidden>
+    <div class="entete">
+      <span class="langue" id="langue"></span>
+      <span class="niveau" id="niveau"></span>
+      <span class="discret" id="details"></span>
+    </div>
+    <div class="jauge niveau" id="jauge" aria-hidden="true"><i></i></div>
+    <div class="lignes" id="feuille-mots"></div>
+    <p class="clair-continu" id="clair" dir="auto"></p>
+    <div class="actions">
+      <button id="copier" type="button" class="secondaire">Copier le texte clair</button>
+      <button id="trace" type="button" class="secondaire">Télécharger la trace</button>
+    </div>
+
+    <h2 id="titre-procedes"></h2>
+    <ul id="procedes"></ul>
+    <p id="ordre"></p>
+    <ul id="remarques" class="discret"></ul>
+
+    <h2>Autres candidats</h2>
+    <table><tbody id="alternatives"></tbody></table>
+  </section>
+</main>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const LANGUES = { fr: "Français", en: "Anglais", ar: "Arabe" };
+  const NOMS = { cesar: "César", vigenere: "Vigenère", affine: "Affine",
+                 rail: "Rail Fence", colonnes: "Colonnes" };
+  const CLASSES = { "fiable": "fiable", "à vérifier": "doute", "incertain": "incertain" };
+  let dernier = null;
+
+  const pct = (x) => (x * 100).toFixed(x > 0.999 || x < 0.001 ? 0 : 1).replace(".", ",") + " %";
+  const secondes = (x) => x.toFixed(2).replace(".", ",") + " s";
+  const cle = (e) => e.procede === "cesar" ? "+" + e.cle
+    : e.procede === "affine" ? "a=" + e.cle[0] + ", b=" + e.cle[1]
+    : e.procede === "rail" ? e.cle + " rails"
+    : "[" + e.cle.join(", ") + "]";
+
+  function element(nom, texte, classe) {
+    const n = document.createElement(nom);
+    if (texte !== undefined) n.textContent = texte;
+    if (classe) n.className = classe;
+    return n;
+  }
+
+  function feuilleDeMots(chiffre, clair, arabe) {
+    const boite = $("feuille-mots");
+    boite.replaceChildren();
+    boite.dir = arabe ? "rtl" : "ltr";
+    const lignesC = chiffre.split("\n"), lignesP = clair.split("\n");
+    lignesC.forEach((ligneC, i) => {
+      const motsC = ligneC.split(/\s+/).filter(Boolean);
+      const motsP = (lignesP[i] || "").split(/\s+/).filter(Boolean);
+      const ligne = element("div", undefined, "ligne");
+      motsC.forEach((mot, j) => {
+        const paire = element("span", undefined, "mot");
+        paire.append(element("span", mot, "c"), element("span", motsP[j] || "", "p"));
+        ligne.append(paire);
+      });
+      boite.append(ligne);
+    });
+  }
+
+  function afficher(r) {
+    dernier = r;
+    const classe = CLASSES[r.niveau];
+    $("langue").textContent = LANGUES[r.langue];
+    $("niveau").textContent = "Confiance " + pct(r.confiance) + " : " + r.niveau;
+    $("niveau").className = "niveau " + classe;
+    $("jauge").className = "jauge niveau " + classe;
+    $("jauge").firstElementChild.style.width = (r.confiance * 100) + "%";
+    $("details").textContent = pct(r.couverture) + " des lettres dans des mots connus, "
+      + r.nb_hypotheses.toLocaleString("fr-FR") + " hypothèses testées";
+    feuilleDeMots(r.chiffre, r.clair, r.alphabet === "arabe");
+    $("clair").textContent = r.clair;
+    $("version").textContent = "Règles " + r.version_regles + ". Analyse locale.";
+
+    $("titre-procedes").textContent = r.explications.length === 1
+      ? "Un seul couple de clés donne ce texte"
+      : r.explications.length + " couples de clés donnent exactement ce texte";
+    $("procedes").replaceChildren(...r.explications.slice(0, 8).map((ex) =>
+      element("li", ex.map((e) => NOMS[e.procede] + " " + cle(e)).join("  puis  "))));
+    if (r.explications.length > 8) {
+      $("procedes").append(element("li", "et " + (r.explications.length - 8) + " autres"));
+    }
+    $("ordre").textContent = r.ordre_prouvable
+      ? "Un seul ordre des procédés est compatible avec les règles, à condition que ce texte soit le bon."
+      : "L’ordre des procédés ne peut pas être prouvé à partir de ce texte.";
+    $("remarques").replaceChildren(...r.remarques.map((t) => element("li", t)));
+    $("alternatives").replaceChildren(...r.alternatives.map((a) => {
+      const tr = element("tr");
+      const texte = element("td", a.clair);
+      texte.dir = "auto";
+      tr.append(element("td", pct(a.probabilite) + "  " + a.langue), texte);
+      return tr;
+    }));
+    $("resultat").hidden = false;
+  }
+
+  async function lancer() {
+    const texte = $("entree").value;
+    if (!texte.trim()) return;
+    const depart = performance.now();
+    $("analyser").disabled = true;
+    $("erreur").hidden = true;
+    $("resultat").hidden = true;
+    $("chrono").textContent = "Analyse…";
+    try {
+      const reponse = await fetch("/api/analyser", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ texte }),
+      });
+      const donnees = await reponse.json();
+      if (!reponse.ok) throw new Error(donnees.erreur);
+      afficher(donnees);
+      // Temps mesuré jusqu'à l'affichage réel du résultat à l'écran.
+      requestAnimationFrame(() => setTimeout(() => {
+        const total = (performance.now() - depart) / 1000;
+        dernier.temps_affichage_s = Number(total.toFixed(3));
+        $("chrono").textContent = secondes(total);
+      }, 0));
+    } catch (e) {
+      $("chrono").textContent = "";
+      $("erreur").textContent = e instanceof TypeError
+        ? "Le serveur local ne répond pas. Relancez « python -m doublechiffre »."
+        : "Analyse impossible : " + e.message + ".";
+      $("erreur").hidden = false;
+    } finally {
+      $("analyser").disabled = false;
+    }
+  }
+
+  $("analyser").addEventListener("click", lancer);
+  $("entree").addEventListener("paste", () => { if ($("auto").checked) setTimeout(lancer, 0); });
+  $("entree").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) lancer();
+  });
+  $("copier").addEventListener("click", () => navigator.clipboard.writeText(dernier.clair));
+  $("trace").addEventListener("click", () => {
+    const fichier = new Blob([JSON.stringify(dernier, null, 2)], { type: "application/json" });
+    const lien = element("a");
+    lien.href = URL.createObjectURL(fichier);
+    lien.download = "trace-double-chiffre.json";
+    lien.click();
+    URL.revokeObjectURL(lien.href);
+  });
+  $("entree").focus();
+})();
+</script>
+</body>
+</html>

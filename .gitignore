@@ -1,0 +1,6 @@
+corpus/
+__pycache__/
+.pytest_cache/
+notes-privees/
+.ruff_cache/
+.venv/
