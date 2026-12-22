@@ -56,6 +56,14 @@ def test_cesar_et_vigenere_ordre_non_prouvable():
     assert any("[3, 6]" in remarque for remarque in resultat.remarques)
 
 
+def test_long_message_note_sur_le_debut_dechiffre_en_entier():
+    """Au-delà de 600 lettres seul le début est noté, mais tout le texte est rendu."""
+    clair = " ".join([TOURS[0]["clair"]] * 6)
+    resultat = analyser(chiffrer_texte(clair, [("affine", (7, 3)), ("colonnes", (2, 4, 1, 3))]))
+    assert resultat.nb_lettres > 600
+    assert resultat.clair == clair
+
+
 def test_message_hors_regles_jamais_fiable():
     clair = "THE TEACHER ASKED US TO READ THE WHOLE CHAPTER BEFORE THE NEXT LESSON."
     table = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "QWERTYUIOPASDFGHJKLZXCVBNM")

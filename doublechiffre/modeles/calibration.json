@@ -1,0 +1,8 @@
+{
+  "temperature": 1.5,
+  "poids_mots": 0.75,
+  "couverture_basse": 0.3,
+  "couverture_haute": 0.6,
+  "nb_messages": 900,
+  "brier": 0.03904
+}

@@ -3,10 +3,9 @@
     python -m outils.calibrer        # écrit doublechiffre/modeles/calibration.json
 
 1. ``poids_mots`` : celui qui retrouve le plus souvent le texte exact ;
-2. ``temperature``, les deux seuils de couverture et la longueur pleine : ceux qui
-   minimisent l'erreur entre la confiance affichée et la réalité (score de Brier), y compris
-   sur des messages hors règles (substitution quelconque, lettres au hasard) où la confiance
-   doit être basse.
+2. ``temperature`` et les deux seuils de couverture : ceux qui minimisent l'erreur entre
+   la confiance affichée et la réalité (score de Brier), y compris sur des messages
+   hors règles (substitution quelconque, lettres au hasard) où la confiance doit être basse.
 """
 
 from __future__ import annotations
@@ -103,10 +102,8 @@ def main() -> None:
     meilleur, choix = float("inf"), None
     for temperature in (0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0):
         lignes = premiers(liste, Calibration(temperature, poids))
-        for bas, haut, longueur in product(
-            (0.2, 0.3, 0.4, 0.5), (0.6, 0.7, 0.8, 0.9), (1, 8, 12, 16, 24)
-        ):
-            essai = Calibration(temperature, poids, bas, haut, longueur)
+        for bas, haut in product((0.2, 0.3, 0.4, 0.5), (0.6, 0.7, 0.8, 0.9)):
+            essai = Calibration(temperature, poids, bas, haut)
             erreur = brier(lignes, essai)
             if erreur < meilleur:
                 meilleur, choix = erreur, essai

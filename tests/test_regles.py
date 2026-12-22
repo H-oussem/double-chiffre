@@ -48,6 +48,7 @@ def test_alphabet_arabe_dans_l_ordre_publie():
         ("\u200fABC\u202c", "ABC"),  # marques invisibles d'un copier-coller
         ("\ufefb", "لا"),  # ligature lam-alef
         ("\ufd3eA\ufd3f", "\ufd3eA\ufd3f"),  # ornements : laissés tels quels
+        ("a\ud800b", "AB"),  # demi-caractère isolé : impossible à encoder, retiré
     ],
 )
 def test_normalisation(brut, attendu):

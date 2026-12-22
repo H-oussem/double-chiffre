@@ -24,9 +24,17 @@ from .texte import Message, lire_message
 
 LETTRES_MAX = 5000
 NB_FINALISTES = 300
-LETTRES_ANALYSEES_MOTS = 120_000
+LETTRES_NOTEES = 600
 SEUIL_FIABLE = 0.90
 SEUIL_A_VERIFIER = 0.50
+
+LETTRES_UNICITE = 6
+"""En dessous, le résultat reste « incertain ».
+
+Distance d'unicité (Shannon) : environ 20 000 clés valent 14 bits, et une lettre de texte
+apporte environ 3 bits de redondance. Avec moins de 5 lettres environ, plusieurs clés donnent
+forcément d'autres mots plausibles, quel que soit le score."""
+PLAFOND_TEXTE_COURT = 0.45
 
 
 @dataclass(frozen=True)
@@ -41,8 +49,6 @@ class Calibration:
     """Sous cette part de lettres dans des mots connus, la confiance tombe à 0."""
     couverture_haute: float = 0.75
     """Au-dessus, le dictionnaire ne réduit plus la confiance."""
-    longueur_pleine: int = 12
-    """En dessous de ce nombre de lettres, la confiance est réduite en proportion."""
 
 
 @cache
@@ -100,10 +106,17 @@ def niveau_de(confiance: float) -> str:
 
 
 def noter(hypotheses: Hypotheses, message: Message, modele: Modele) -> np.ndarray:
-    """Score 4-grammes de chaque hypothèse, avec les espaces du message à leur place."""
+    """Score 4-grammes de chaque hypothèse, avec les espaces du message à leur place.
+
+    Seules les :data:`LETTRES_NOTEES` premières lettres sont notées : elles suffisent
+    largement pour reconnaître le bon texte, et un très long message reste rapide.
+    """
     gabarit, cases = message.gabarit()
+    if len(cases) > LETTRES_NOTEES:
+        cases = cases[:LETTRES_NOTEES]
+        gabarit = gabarit[: cases[-1] + 2]
     suites = np.tile(gabarit, (len(hypotheses), 1))
-    suites[:, cases] = hypotheses.clairs
+    suites[:, cases] = hypotheses.clairs[:, : len(cases)]
     return modele.scores(suites)
 
 
@@ -161,12 +174,11 @@ def classer(brut: str, regles: Regles = REGLES, alphabet: str | None = None) -> 
     hypotheses = enumerer(message.lettres, message.m, regles)
     modeles = {lg: charger(lg, message.symboles) for lg in LANGUES_PAR_ALPHABET[message.alphabet]}
     scores = {lg: noter(hypotheses, message, modele) for lg, modele in modeles.items()}
-    # Un long message se reconnaît sans peine : moins de finalistes à lire mot par mot.
-    nombre = max(30, min(NB_FINALISTES, LETTRES_ANALYSEES_MOTS // n))
-    choisis = finalistes(hypotheses, scores, nombre)
+    choisis = finalistes(hypotheses, scores)
 
     textes = [message.reconstruire(hypotheses.clairs[ligne]) for ligne, _ in choisis]
-    mots = [modeles[lg].analyse_mots(t) for t, (_, lg) in zip(textes, choisis, strict=True)]
+    coupe = message.positions[min(n, LETTRES_NOTEES) - 1] + 1
+    mots = [modeles[lg].analyse_mots(t[:coupe]) for t, (_, lg) in zip(textes, choisis, strict=True)]
     return Classement(
         message=message,
         hypotheses=hypotheses,
@@ -181,18 +193,19 @@ def classer(brut: str, regles: Regles = REGLES, alphabet: str | None = None) -> 
 def confiance_de(
     probabilite: float, couverture: float, nb_lettres: int, calibration: Calibration
 ) -> float:
-    """Confiance affichée = probabilité relative × vraisemblance du texte × longueur.
+    """Confiance affichée = probabilité relative × vraisemblance absolue du texte.
 
     * La probabilité compare les candidats entre eux ; si aucun n'est du vrai texte (autre
       procédé, autre langue), l'un d'eux gagne quand même.
     * La part de mots connus corrige cela.
-    * Avec très peu de lettres, des milliers de clés donnent presque n'importe quel mot :
-      le texte le mieux noté n'est pas forcément celui qui a été chiffré.
+    * Un message plus court que la distance d'unicité ne peut pas être sûr.
     """
     ecart = calibration.couverture_haute - calibration.couverture_basse
     mots = min(1.0, max(0.0, (couverture - calibration.couverture_basse) / ecart))
-    longueur = min(1.0, nb_lettres / max(1, calibration.longueur_pleine))
-    return probabilite * mots * longueur
+    confiance = probabilite * mots
+    if nb_lettres < LETTRES_UNICITE:
+        confiance = min(confiance, PLAFOND_TEXTE_COURT)
+    return confiance
 
 
 def regrouper(textes: list[str], probabilites: np.ndarray) -> list[tuple[float, int]]:
@@ -221,6 +234,11 @@ def _explications(hypotheses: Hypotheses, ligne: int) -> list[list[tuple[str, ob
 def _remarques(message: Message, clair: np.ndarray, explications: list) -> list[str]:
     """Explique les combinaisons qui se réduisent à un seul procédé."""
     remarques: list[str] = []
+    if len(message.lettres) < LETTRES_UNICITE:
+        remarques.append(
+            f"Moins de {LETTRES_UNICITE} lettres : d'autres clés donnent d'autres mots "
+            "plausibles, aucun résultat ne peut être sûr."
+        )
     familles = {frozenset(nom for nom, _ in e) for e in explications}
     m = message.m
     if frozenset({"cesar", "vigenere"}) in familles:

@@ -31,8 +31,9 @@ def normaliser(texte: str) -> str:
     sortie: list[str] = []
     for car in unicodedata.normalize("NFC", texte):
         code = ord(car)
-        # Marques invisibles (sens d'écriture, BOM...) ajoutées par un copier-coller.
-        if unicodedata.category(car) == "Cf":
+        # Marques invisibles (sens d'écriture, BOM...) ajoutées par un copier-coller,
+        # et demi-caractères isolés (« surrogates »), qui ne s'encodent pas en UTF-8.
+        if unicodedata.category(car) in ("Cf", "Cs"):
             continue
         if car in _SIGNES_ARABES:
             continue
