@@ -121,7 +121,8 @@
   const CLASSES = { "fiable": "fiable", "à vérifier": "doute", "incertain": "incertain" };
   let dernier = null;
 
-  const pct = (x) => (x * 100).toFixed(x > 0.999 || x < 0.001 ? 0 : 1).replace(".", ",") + " %";
+  const pct = (x) => x > 0 && x < 0.001 ? "< 0,1 %"
+    : (x * 100).toFixed(x > 0.999 || x === 0 ? 0 : 1).replace(".", ",") + " %";
   const secondes = (x) => x.toFixed(2).replace(".", ",") + " s";
   const cle = (e) => e.procede === "cesar" ? "+" + e.cle
     : e.procede === "affine" ? "a=" + e.cle[0] + ", b=" + e.cle[1]
