@@ -1,0 +1,80 @@
+{
+  "chiffre": "DEF",
+  "alphabet": "latin",
+  "clair": "AND",
+  "langue": "en",
+  "confiance": 0.3037054969289256,
+  "niveau": "incertain",
+  "probabilite": 0.3037054969289256,
+  "couverture": 1.0,
+  "explications": [
+    [
+      {
+        "procede": "vigenere",
+        "cle": [
+          1,
+          3,
+          2
+        ]
+      },
+      {
+        "procede": "affine",
+        "cle": [
+          7,
+          22
+        ]
+      }
+    ],
+    [
+      {
+        "procede": "vigenere",
+        "cle": [
+          2,
+          4,
+          3
+        ]
+      },
+      {
+        "procede": "affine",
+        "cle": [
+          7,
+          15
+        ]
+      }
+    ]
+  ],
+  "ordre_prouvable": true,
+  "remarques": [
+    "Moins de 6 lettres : d'autres clés donnent d'autres mots plausibles, aucun résultat ne peut être sûr."
+  ],
+  "alternatives": [
+    {
+      "clair": "LES",
+      "langue": "fr",
+      "probabilite": 0.15192396081567175,
+      "couverture": 1.0
+    },
+    {
+      "clair": "ARE",
+      "langue": "en",
+      "probabilite": 0.060424135143587715,
+      "couverture": 1.0
+    },
+    {
+      "clair": "ALL",
+      "langue": "en",
+      "probabilite": 0.02866390188250358,
+      "couverture": 1.0
+    },
+    {
+      "clair": "SES",
+      "langue": "fr",
+      "probabilite": 0.018894145919986866,
+      "couverture": 1.0
+    }
+  ],
+  "nb_lettres": 3,
+  "nb_hypotheses": 20436,
+  "duree_s": 0.9583543000044301,
+  "version_regles": "2026.1"
+}

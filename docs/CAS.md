@@ -3,6 +3,9 @@
 Pour chaque cas : ce qu'on attend **avant** de lancer, la commande, ce qu'on observe et ce
 qui permet de le vérifier. Les commandes se lancent depuis le dossier `p1`.
 
+Les traces complètes écrites par l'outil (option `--trace`, ou le bouton « Télécharger la
+trace » de la page) sont dans [`traces/`](traces/) : cas 1, cas 2 et le tour arabe.
+
 ## Cas 1 : résolu (tour réel D5D97A7957FA de la page Studrz)
 
 **Attendu.** Un texte français qui a du sens, avec les mêmes espaces et la même ponctuation,
