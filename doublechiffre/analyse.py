@@ -25,6 +25,7 @@ from .texte import Message, lire_message
 LETTRES_MAX = 5000
 NB_FINALISTES = 300
 LETTRES_NOTEES = 600
+"""Nombre de lettres lues pour noter un candidat (le texte est toujours déchiffré en entier)."""
 SEUIL_FIABLE = 0.90
 SEUIL_A_VERIFIER = 0.50
 

@@ -64,6 +64,11 @@ Comme beaucoup de suites n'apparaissent jamais dans les données, on utilise le 
 (3, puis 2, puis 1 lettre). Sans lissage, une seule suite inconnue donnerait une probabilité
 nulle.
 
+Pour un très long message, seules les **600 premières lettres** sont notées (le texte est
+tout de même déchiffré en entier) : cela suffit pour reconnaître le bon candidat, et un
+message de près de 5 000 lettres reste traité en quelques secondes. La taille est limitée à
+5 000 lettres.
+
 ### 4. Départager avec des mots
 
 Les 300 meilleurs textes reçoivent une seconde note fondée sur la fréquence des mots entiers
@@ -81,6 +86,14 @@ Deux questions différentes :
 
 La confiance affichée est le produit des deux : **fiable** (90 % et plus), **à vérifier**
 (50 à 90 %) ou **incertain** (moins de 50 %).
+
+Exception : **en dessous de 6 lettres, le résultat est toujours « incertain »**. C'est la
+*distance d'unicité* de Shannon : environ 20 000 clés représentent 14 bits d'incertitude et
+chaque lettre d'un texte n'apporte qu'environ 3 bits de redondance pour les lever. En dessous
+de 5 lettres environ, plusieurs clés donnent forcément d'autres mots plausibles.
+
+Les réglages (température, part des mots, seuils de couverture) sont choisis par
+`outils/calibrer.py` sur 900 messages qui ne servent ni à l'apprentissage ni au test.
 
 ## Les hypothèses équivalentes
 
