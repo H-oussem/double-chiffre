@@ -20,7 +20,7 @@ import numpy as np
 DOSSIER_MODELES = Path(__file__).resolve().parent / "modeles"
 POIDS_DICTIONNAIRE = 0.9
 """Part du dictionnaire dans la probabilité d'un mot (le reste vient des 4-grammes)."""
-_LIGNES_PAR_PAQUET = 2_000_000
+_LIGNES_PAR_PAQUET = 32_768
 
 
 class Modele:
@@ -39,14 +39,20 @@ class Modele:
 
     def scores(self, suites: np.ndarray) -> np.ndarray:
         """Note chaque ligne de ``suites`` (N × T de symboles) : somme des log-probabilités."""
-        n, t = suites.shape
-        paquet = max(1, _LIGNES_PAR_PAQUET // t)
-        total = np.empty(n, dtype=np.float64)
         v = self.v
-        for debut in range(0, n, paquet):
-            s = suites[debut : debut + paquet].astype(np.int32)
-            index = ((s[:, :-3] * v + s[:, 1:-2]) * v + s[:, 2:-1]) * v + s[:, 3:]
-            total[debut : debut + paquet] = self.table[index].sum(axis=1, dtype=np.float64)
+        v3 = v**3
+        total = np.zeros(len(suites), dtype=np.float64)
+        for debut in range(0, len(suites), _LIGNES_PAR_PAQUET):
+            # On avance colonne par colonne : l'index des quatre derniers symboles se met à
+            # jour d'une case à la suivante, sans construire de grand tableau intermédiaire.
+            colonnes = np.ascontiguousarray(suites[debut : debut + _LIGNES_PAR_PAQUET].T)
+            index = (colonnes[0].astype(np.intp) * v + colonnes[1]) * v + colonnes[2]
+            somme = total[debut : debut + _LIGNES_PAR_PAQUET]
+            for colonne in colonnes[3:]:
+                index %= v3
+                index *= v
+                index += colonne
+                somme += self.table.take(index)
         return total
 
     def _log_caracteres(self, mot: str) -> float:

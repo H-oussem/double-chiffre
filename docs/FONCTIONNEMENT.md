@@ -54,6 +54,18 @@ clair, de la i-ième lettre chiffrée. Chiffrer : `chiffré = clair[ordre]`. Dé
 
 ### 3. Noter avec des 4-grammes (`langues.py`)
 
+La note est calculée en deux passes (`analyse.py`), car presque toutes les mauvaises clés
+donnent du charabia dès le début :
+
+1. **premier tri** : les 32 premières lettres de *tous* les textes sont notées, sur plusieurs
+   fils d'exécution, et on garde les 5 000 meilleurs de chaque langue ;
+2. **note complète** : seuls ces candidats sont relus en entier.
+
+Sur 750 messages de contrôle, le bon texte était premier dès 16 lettres : garder 5 000
+candidats laisse une large marge. Sur 255 messages, les réponses sont identiques à celles
+obtenues en notant tout en entier. Avec des plages de clés élargies à 1,8 million
+d'hypothèses (essai sur 3 messages), l'analyse prend environ 8 secondes.
+
 Un **4-gramme** est une suite de quatre signes (lettres ou séparateur de mots). Le modèle
 donne, pour chaque langue, la probabilité d'une lettre sachant les trois précédentes. La
 note d'un texte est la somme des logarithmes de ces probabilités : un texte français obtient

@@ -2,7 +2,7 @@
 
 Produit par `python -m outils.evaluer` (règles 2026.1). Les textes viennent d'articles Wikipédia et de phrases Tatoeba qui n'ont pas servi à construire les modèles.
 
-Machine : Windows 11, Python 3.14.2. Temps d'analyse (modèles chargés) : médiane 0.43 s, 95 % sous 1.79 s, maximum 3.94 s.
+Machine : Windows 11, Python 3.14.2. Temps d'analyse (modèles chargés) : médiane 0.35 s, 95 % sous 1.08 s, maximum 2.33 s.
 
 ## Texte clair exact, ponctuation comprise
 

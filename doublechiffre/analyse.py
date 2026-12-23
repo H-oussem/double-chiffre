@@ -2,7 +2,8 @@
 
 1. normaliser le message et repérer son alphabet ;
 2. essayer toutes les paires de procédés (:mod:`.moteur`) ;
-3. noter chaque texte clair avec les 4-grammes de chaque langue possible ;
+3. trier les textes clairs sur leurs premières lettres, puis noter en entier les meilleurs
+   avec les 4-grammes de chaque langue possible ;
 4. départager les meilleurs avec le dictionnaire ;
 5. calculer la confiance et lister toutes les clés qui donnent le même texte.
 """
@@ -11,7 +12,9 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from functools import cache
 
@@ -26,6 +29,12 @@ LETTRES_MAX = 5000
 NB_FINALISTES = 300
 LETTRES_NOTEES = 600
 """Nombre de lettres lues pour noter un candidat (le texte est toujours déchiffré en entier)."""
+LETTRES_TRI = 32
+"""Premier tri : nombre de lettres lues sur *tous* les candidats."""
+NB_RETENUS = 5000
+"""Premier tri : nombre de candidats par langue notés ensuite en entier."""
+TAILLE_PAQUET = 65_536
+"""Premier tri : nombre de candidats confiés à un fil d'exécution à la fois."""
 SEUIL_FIABLE = 0.90
 SEUIL_A_VERIFIER = 0.50
 
@@ -106,33 +115,57 @@ def niveau_de(confiance: float) -> str:
     return "incertain"
 
 
-def noter(hypotheses: Hypotheses, message: Message, modele: Modele) -> np.ndarray:
-    """Score 4-grammes de chaque hypothèse, avec les espaces du message à leur place.
+def noter(
+    clairs: np.ndarray, message: Message, modele: Modele, nb_lettres: int = LETTRES_NOTEES
+) -> np.ndarray:
+    """Score 4-grammes de chaque ligne de ``clairs``, espaces du message à leur place.
 
-    Seules les :data:`LETTRES_NOTEES` premières lettres sont notées : elles suffisent
+    Seules les ``nb_lettres`` premières lettres sont notées : :data:`LETTRES_NOTEES` suffisent
     largement pour reconnaître le bon texte, et un très long message reste rapide.
     """
     gabarit, cases = message.gabarit()
-    if len(cases) > LETTRES_NOTEES:
-        cases = cases[:LETTRES_NOTEES]
-        gabarit = gabarit[: cases[-1] + 2]
-    suites = np.tile(gabarit, (len(hypotheses), 1))
-    suites[:, cases] = hypotheses.clairs[:, : len(cases)]
+    if len(cases) > nb_lettres:
+        cases = cases[:nb_lettres]
+        # On garde le séparateur qui suit s'il y en a un, pas une case de lettre vide.
+        fin = cases[-1] + 1
+        gabarit = gabarit[: fin + int(gabarit[fin] == message.m)]
+    suites = np.tile(gabarit, (len(clairs), 1))
+    suites[:, cases] = clairs[:, : len(cases)]
     return modele.scores(suites)
 
 
+def trier(clairs: np.ndarray, message: Message, modeles: dict[str, Modele]) -> np.ndarray:
+    """Premier tri : les lignes à noter en entier.
+
+    La plupart des mauvaises clés donnent du charabia dès les premières lettres. On note donc
+    :data:`LETTRES_TRI` lettres de tous les candidats, et on garde les :data:`NB_RETENUS`
+    meilleurs de chaque langue. Le temps de calcul dépend alors peu de la longueur du message.
+    """
+    if len(clairs) <= NB_RETENUS or len(message.lettres) <= LETTRES_TRI:
+        return np.arange(len(clairs))
+    paquets = [clairs[i : i + TAILLE_PAQUET] for i in range(0, len(clairs), TAILLE_PAQUET)]
+    gardees = []
+    # NumPy relâche le verrou de Python pendant le calcul : plusieurs fils avancent ensemble.
+    with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as fils:
+        for modele in modeles.values():
+            notes = fils.map(lambda p, md=modele: noter(p, message, md, LETTRES_TRI), paquets)
+            scores = np.concatenate(list(notes))
+            gardees.append(np.argpartition(-scores, NB_RETENUS)[:NB_RETENUS])
+    return np.unique(np.concatenate(gardees))
+
+
 def finalistes(
-    hypotheses: Hypotheses, scores: dict[str, np.ndarray], nombre: int = NB_FINALISTES
+    clairs: np.ndarray, scores: dict[str, np.ndarray], nombre: int = NB_FINALISTES
 ) -> list[tuple[int, str]]:
     """Les meilleures paires (ligne, langue), sans répéter un même texte clair."""
     langues = list(scores)
     tous = np.concatenate([scores[lg] for lg in langues])
-    total = len(hypotheses)
+    total = len(clairs)
     vus: set[tuple[bytes, str]] = set()
     choisis: list[tuple[int, str]] = []
     for position in np.argsort(-tous, kind="stable"):
         ligne, langue = int(position % total), langues[int(position // total)]
-        cle = (hypotheses.clairs[ligne].tobytes(), langue)
+        cle = (clairs[ligne].tobytes(), langue)
         if cle in vus:
             continue
         vus.add(cle)
@@ -174,8 +207,11 @@ def classer(brut: str, regles: Regles = REGLES, alphabet: str | None = None) -> 
 
     hypotheses = enumerer(message.lettres, message.m, regles)
     modeles = {lg: charger(lg, message.symboles) for lg in LANGUES_PAR_ALPHABET[message.alphabet]}
-    scores = {lg: noter(hypotheses, message, modele) for lg, modele in modeles.items()}
-    choisis = finalistes(hypotheses, scores)
+    lignes = trier(hypotheses.clairs, message, modeles)
+    clairs = hypotheses.clairs[lignes]
+    scores = {lg: noter(clairs, message, modele) for lg, modele in modeles.items()}
+    retenus = finalistes(clairs, scores)
+    choisis = [(int(lignes[i]), lg) for i, lg in retenus]
 
     textes = [message.reconstruire(hypotheses.clairs[ligne]) for ligne, _ in choisis]
     coupe = message.positions[min(n, LETTRES_NOTEES) - 1] + 1
@@ -184,7 +220,7 @@ def classer(brut: str, regles: Regles = REGLES, alphabet: str | None = None) -> 
         message=message,
         hypotheses=hypotheses,
         finalistes=choisis,
-        score_caracteres=np.array([scores[lg][ligne] for ligne, lg in choisis]),
+        score_caracteres=np.array([scores[lg][i] for i, lg in retenus]),
         score_mots=np.array([s for s, _ in mots]),
         couvertures=np.array([c for _, c in mots]),
         textes=textes,
