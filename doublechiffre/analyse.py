@@ -364,9 +364,7 @@ def analyser(
             message.reconstruire(dechiffrer(*e[1], message.lettres, message.m))
             for e in explications[:EXPLICATIONS_DETAILLEES]
         ],
-        rechiffrement_identique=_rechiffre(
-            hypotheses.clairs[ligne], explications[0], message
-        ),
+        rechiffrement_identique=_rechiffre(hypotheses.clairs[ligne], explications[0], message),
         remarques=_remarques(message, hypotheses.clairs[ligne], explications),
         alternatives=[candidat(r) for r in rangs[1:5]],
         nb_lettres=len(message.lettres),
