@@ -22,6 +22,7 @@ import numpy as np
 
 from .langues import DOSSIER_MODELES, Modele, charger
 from .moteur import Hypotheses, enumerer
+from .procedes import chiffrer, dechiffrer
 from .regles import LANGUES_PAR_ALPHABET, REGLES, Regles
 from .texte import Message, lire_message
 
@@ -35,6 +36,8 @@ NB_RETENUS = 5000
 """Premier tri : nombre de candidats par langue notés ensuite en entier."""
 TAILLE_PAQUET = 65_536
 """Premier tri : nombre de candidats confiés à un fil d'exécution à la fois."""
+EXPLICATIONS_DETAILLEES = 8
+"""Nombre de couples de clés dont on calcule le texte intermédiaire pour l'affichage."""
 SEUIL_FIABLE = 0.90
 SEUIL_A_VERIFIER = 0.50
 
@@ -96,6 +99,10 @@ class Resultat:
     explications: list[list[dict]] = field(default_factory=list)
     """Toutes les paires (procédé, clé), dans l'ordre du chiffrement, qui donnent ce texte."""
     ordre_prouvable: bool = False
+    intermediaires: list[str] = field(default_factory=list)
+    """Pour les premières explications : le texte une fois le second procédé retiré."""
+    rechiffrement_identique: bool = False
+    """Rechiffrer le clair avec la première explication redonne-t-il le message collé ?"""
     remarques: list[str] = field(default_factory=list)
     alternatives: list[Candidat] = field(default_factory=list)
     nb_lettres: int = 0
@@ -268,6 +275,14 @@ def _explications(hypotheses: Hypotheses, ligne: int) -> list[list[tuple[str, ob
     return [hypotheses.explication(int(i)) for i in identiques]
 
 
+def _rechiffre(clair: np.ndarray, explication: list, message: Message) -> bool:
+    """Vérification indépendante du classement : on refait le chiffrement."""
+    lettres = clair
+    for nom, cle in explication:
+        lettres = chiffrer(nom, cle, lettres, message.m)
+    return bool(np.array_equal(lettres, message.lettres))
+
+
 def _remarques(message: Message, clair: np.ndarray, explications: list) -> list[str]:
     """Explique les combinaisons qui se réduisent à un seul procédé."""
     remarques: list[str] = []
@@ -345,6 +360,13 @@ def analyser(
             [{"procede": nom, "cle": _cle_json(cle)} for nom, cle in e] for e in explications
         ],
         ordre_prouvable=len(ordres) == 1,
+        intermediaires=[
+            message.reconstruire(dechiffrer(*e[1], message.lettres, message.m))
+            for e in explications[:EXPLICATIONS_DETAILLEES]
+        ],
+        rechiffrement_identique=_rechiffre(
+            hypotheses.clairs[ligne], explications[0], message
+        ),
         remarques=_remarques(message, hypotheses.clairs[ligne], explications),
         alternatives=[candidat(r) for r in rangs[1:5]],
         nb_lettres=len(message.lettres),
