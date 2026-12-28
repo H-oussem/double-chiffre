@@ -61,6 +61,10 @@
   .bilan .incertain { color: var(--incertain); }
   .clair { font-size: 21px; line-height: 1.6; margin: 0; white-space: pre-wrap;
            unicode-bidi: plaintext; }
+  .methodes { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+              margin: 0 0 16px; }
+  .methodes b { color: var(--gris); font-weight: 600; }
+  .methodes span.c1, .methodes span.c2 { padding: 3px 10px; border-radius: 6px; font-weight: 600; }
   .clair[dir="rtl"], .texte-etape[dir="rtl"] { font-family: var(--arabe); font-size: 24px; }
 
   section.bloc { margin-top: 32px; }
@@ -147,6 +151,7 @@
         <div id="case-confiance"><dt>Confiance</dt><dd id="confiance"></dd></div>
         <div><dt>Temps jusqu’à l’affichage</dt><dd id="chrono"></dd></div>
       </dl>
+      <p class="methodes" id="methodes"></p>
       <p class="clair" id="clair"></p>
       <div class="rang">
         <button id="copier" type="button">Copier le texte clair</button>
@@ -262,6 +267,16 @@
     $("version").textContent = "Règles " + r.version_regles + ". Rien ne quitte cet ordinateur.";
 
     const n = r.explications.length;
+    const [debut, fin] = r.explications[0];
+    const notes = [];
+    if (!r.ordre_prouvable) notes.push("ordre non prouvable");
+    if (n > 1) notes.push("une possibilité parmi " + n + ", voir plus bas");
+    $("methodes").replaceChildren(
+      element("b", r.ordre_prouvable ? "Méthodes de chiffrement, dans l’ordre :"
+        : "Méthodes de chiffrement :"),
+      element("span", nomComplet(debut), "c1"), r.ordre_prouvable ? "puis" : "et",
+      element("span", nomComplet(fin), "c2"),
+      element("span", notes.length ? "(" + notes.join(" ; ") + ")" : "", "discret"));
     $("titre-procedes").textContent = n === 1
       ? "Un seul couple de clés donne ce texte"
       : n + " couples de clés donnent exactement ce texte";
