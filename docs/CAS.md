@@ -1,7 +1,7 @@
 # Cas documentés
 
 Pour chaque cas : ce qu'on attend **avant** de lancer, la commande, ce qu'on observe et ce
-qui permet de le vérifier. Les commandes se lancent depuis le dossier `p1`.
+qui permet de le vérifier. Les commandes se lancent depuis la racine du dépôt.
 
 Les traces complètes écrites par l'outil (option `--trace`, ou le bouton « Télécharger la
 trace » de la page) sont dans [`traces/`](traces/) : cas 1, cas 2 et le tour arabe.

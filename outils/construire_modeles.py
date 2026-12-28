@@ -1,6 +1,6 @@
 """Construit les modèles de langue à partir de Wikipédia et Tatoeba.
 
-Utilisation (depuis le dossier ``p1``) ::
+Utilisation (depuis la racine du dépôt) ::
 
     python -m outils.construire_modeles                  # télécharge puis construit
     python -m outils.construire_modeles --sources DOSSIER # réutilise des fichiers déjà là

@@ -128,7 +128,7 @@ n'annonce un ordre unique que si toutes les clés compatibles ont le même.
 ## Organisation du code
 
 ```
-p1/
+double-chiffre/
   doublechiffre/
     regles.py     les règles publiées (alphabets, clés autorisées)
     texte.py      normalisation, positions des lettres
@@ -167,7 +167,8 @@ chiffres légèrement différents.
 ## Limites
 
 * L'outil ne traite que les cinq procédés publiés, avec leurs clés. Si les règles changent
-  (annoncé pour le 24 décembre), il faut adapter `regles.py`, et `procedes.py` pour un
+  (des changements ont été annoncés à partir du 24 décembre 2026 ; le 25 décembre, la page
+  affichait toujours la version 2026.1), il faut adapter `regles.py`, et `procedes.py` pour un
   nouveau procédé.
 * Sur un texte très court, plusieurs réponses sont possibles : l'outil le dit au lieu de
   trancher.
