@@ -147,7 +147,8 @@ Sur 720 messages construits avec des phrases que les modèles n'avaient jamais v
 | Temps d'analyse, médiane / maximum | 0,35 s / 2,33 s |
 
 Ces messages viennent du même genre de sources que l'apprentissage : un texte très différent
-sera plus difficile. Tableaux complets : [`docs/RESULTATS.md`](docs/RESULTATS.md).
+sera plus difficile. Les plus courts messages mesurés ont environ 12 lettres : vers 6 ou 7 lettres,
+une réponse affichée « fiable » peut encore être fausse. Tableaux complets : [`docs/RESULTATS.md`](docs/RESULTATS.md).
 
 En plus, **52 tours réels** de la page d'entraînement font partie des tests automatiques
 ([`tests/tours_studrz.json`](tests/tours_studrz.json)).

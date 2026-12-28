@@ -68,8 +68,8 @@ Autres candidats :
 ```
 
 **Justification.** Il y a environ 20 000 couples de clés (14 bits d'incertitude) pour trois
-lettres : presque n'importe quel mot de trois lettres est atteignable. La réponse `AND`
-n'est que le mot le plus courant ; le clair réel, `ABC`, n'est pas un mot et ne peut pas
+lettres : beaucoup de couples de clés mènent à de vrais mots (`AND`, `LES`, `ARE`…). La réponse
+`AND` n'est que le candidat le mieux classé ; le clair réel, `ABC`, n'est pas un mot et ne peut pas
 être deviné. Il faudrait plus de texte, ou les clés.
 
 ## Cas 3 : le texte retrouvé prouve-t-il l'ordre ?
