@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <title>Double Chiffre</title>
 <style>
   :root {
+    color-scheme: light;
     --fond: #f2f4f7; --carte: #ffffff; --encre: #16202c; --gris: #55606e; --trait: #d3d9e2;
     --action: #16202c; --sur-action: #ffffff;
     /* Une couleur par couche : premier procédé appliqué, puis second. */
@@ -15,14 +16,6 @@
     --titre: Bahnschrift, "Segoe UI", system-ui, sans-serif;
     --mono: "Cascadia Mono", Consolas, "DejaVu Sans Mono", Menlo, monospace;
     --arabe: "Noto Naskh Arabic", "Traditional Arabic", "Segoe UI", serif;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --fond: #11171f; --carte: #19212b; --encre: #e8edf3; --gris: #a3afbd; --trait: #2f3a47;
-      --action: #e8edf3; --sur-action: #11171f;
-      --couche-1: #6fd0d3; --fond-1: #14333a; --couche-2: #dda0e6; --fond-2: #35223c;
-      --fiable: #6fd39c; --doute: #e9b857; --incertain: #ff948c;
-    }
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
