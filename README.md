@@ -2,7 +2,18 @@
 
 **Mini-projet P1 · Sécurité informatique · 3LI · 2026/2027**
 
-**Binôme :** Houssem Sassi et Nour El Houda Jaziri
+## Réalisé par
+
+Ce projet a été réalisé en binôme par :
+
+| Étudiant·e | Groupe |
+|---|---|
+| **Houssem Sassi** | TD1 · TP1 |
+| **Nour El Houda Jaziri** | TD1 · TP1 |
+
+3LI · ESSTHS · Sécurité informatique · Responsable du cours : M. Ala Eddine Kharrat
+
+## Présentation
 
 On colle un message chiffré **deux fois** avec des procédés classiques, sans connaître ni les
 procédés, ni leur ordre, ni les clés. L'outil retrouve le texte d'origine, sa langue
