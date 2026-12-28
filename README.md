@@ -159,7 +159,7 @@ En plus, **52 tours réels** de la page d'entraînement font partie des tests au
 |---|---|---|
 | Résolu | `python -m doublechiffre analyser --fichier exemples/tour_fr.txt` | français, « fiable » |
 | Incertain | `python -m doublechiffre analyser DEF` | « incertain », plusieurs candidats |
-| Même chiffré dans les deux ordres | `python -m doublechiffre chiffrer -p cesar:2 -p vigenere:1 ABC` | `DEF` |
+| Même chiffré dans les deux ordres | `python -m doublechiffre chiffrer -p cesar:2 -p vigenere:1 ABC`, puis `python -m doublechiffre chiffrer -p vigenere:1 -p cesar:2 ABC` | `DEF` les deux fois |
 
 Chaque cas est expliqué dans [`docs/CAS.md`](docs/CAS.md), avec les traces dans
 [`docs/traces/`](docs/traces/).
@@ -192,8 +192,8 @@ python -m pytest
 ## Limites
 
 * Seuls les cinq procédés publiés (règles **2026.1**) sont traités.
-* Sur un texte très court, plusieurs réponses sont possibles : l'outil le dit au lieu de
-  trancher.
+* Sur un texte très court, plusieurs réponses sont possibles. En dessous de 6 lettres, l'outil
+  répond toujours « incertain » ; juste au-dessus, il peut encore se tromper.
 * Un texte plein de noms propres ou d'abréviations est moins bien reconnu.
 
 ## Aide extérieure
