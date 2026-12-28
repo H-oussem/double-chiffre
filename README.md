@@ -11,7 +11,7 @@ Ce projet a été réalisé en binôme par :
 | **Houssem Sassi** | TD1 · TP1 |
 | **Nour El Houda Jaziri** | TD1 · TP1 |
 
-3LI · ESSTHS · Sécurité informatique · Responsable du cours : M. Ala Eddine Kharrat
+ESSTHS · Responsable du cours : M. Ala Eddine Kharrat
 
 ## Présentation
 
@@ -19,6 +19,8 @@ On colle un message chiffré **deux fois** avec des procédés classiques, sans 
 procédés, ni leur ordre, ni les clés. L'outil retrouve le texte d'origine, sa langue
 (français, anglais ou arabe), un indice de confiance et toutes les clés compatibles.
 Tout s'exécute sur la machine : aucun texte n'est envoyé sur Internet.
+
+![La page de l'outil après analyse d'un message en français : langue, confiance, temps et texte clair](docs/capture.png)
 
 ## Sujet
 
@@ -39,7 +41,18 @@ l'alphabet : 26 lettres latines ou 36 lettres arabes. Les espaces, chiffres et s
 Il faut **Python 3.10 ou plus récent**. La seule dépendance est NumPy. Les modèles de langue
 sont fournis dans le dépôt : rien d'autre à télécharger.
 
-Ouvrir un terminal à la racine du dépôt.
+Dans un terminal :
+
+```powershell
+git clone https://github.com/H-oussem/double-chiffre.git
+```
+
+```powershell
+cd double-chiffre
+```
+
+(Sans Git : bouton **Code → Download ZIP** sur GitHub, puis ouvrir un terminal dans le dossier
+décompressé.)
 
 ```powershell
 python -m venv .venv
@@ -50,10 +63,12 @@ python -m venv .venv
 ```
 
 ```powershell
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-Sous Linux ou macOS, la deuxième commande est `source .venv/bin/activate`.
+Sous Linux ou macOS, utiliser `python3` pour créer l'environnement, puis
+`source .venv/bin/activate` pour l'activer. Si PowerShell refuse d'exécuter `Activate.ps1`,
+on peut s'en passer : remplacer `python` par `.venv\Scripts\python` dans les commandes.
 
 ## Lancement
 
@@ -73,7 +88,7 @@ python -m doublechiffre analyser --fichier exemples/tour_fr.txt
 ## Exemple d'essai
 
 [`exemples/tour_fr.txt`](exemples/tour_fr.txt) contient un message réel de la page
-d'entraînement. Résultat attendu :
+d'entraînement. Résultat attendu (extrait) :
 
 ```text
 Texte clair (français) :
@@ -151,7 +166,7 @@ Chaque cas est expliqué dans [`docs/CAS.md`](docs/CAS.md), avec les traces dans
 ## Tests
 
 ```powershell
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
 ```
 
 ```powershell
